@@ -1,0 +1,1377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>3D ASCII Tulip Bouquet</title>
+  <style>
+    :root {
+      --bg: #07050a;
+      --accent: #f472b6;
+      --accent-soft: rgba(244, 114, 182, 0.25);
+      --glass: rgba(14, 11, 20, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --text: #f7eef4;
+      --text-muted: rgba(247, 238, 244, 0.52);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      touch-action: none;
+      overscroll-behavior: none;
+      position: fixed;
+      inset: 0;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+      overscroll-behavior: none;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Soft atmospheric vignette */
+    .vignette {
+      pointer-events: none;
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      background: radial-gradient(circle at 50% 46%, transparent 38%, rgba(5, 3, 8, 0.82) 100%);
+    }
+
+    /* Minimal top-left title badge */
+    .badge {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      left: calc(14px + env(safe-area-inset-left));
+      z-index: 20;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.88);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      transition: background-color 0.45s ease, box-shadow 0.45s ease;
+    }
+
+    .badge-hint {
+      font-size: 10px;
+      color: rgba(255, 255, 255, 0.42);
+      letter-spacing: 0.02em;
+    }
+
+    @media (max-width: 768px) {
+      .badge-hint {
+        display: none;
+      }
+    }
+
+    /* Floating glassmorphism dock wrapper */
+    .dock-wrap {
+      position: fixed;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      max-width: 96vw;
+    }
+
+    .glass-bar {
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 14px 42px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .dock {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      padding: 8px 12px;
+      border-radius: 22px;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    .dock.hidden {
+      display: none;
+    }
+
+    .expand-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      border-radius: 9999px;
+      border: 1px solid var(--glass-border);
+      color: rgba(255, 255, 255, 0.85);
+      font-family: inherit;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background-color 0.2s ease, transform 0.15s ease, color 0.2s ease;
+    }
+
+    .expand-pill:hover {
+      background: rgba(26, 20, 36, 0.86);
+      color: #fff;
+    }
+
+    .expand-pill:active {
+      transform: scale(0.94);
+    }
+
+    .expand-pill.hidden {
+      display: none;
+    }
+
+    .dock-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-width: 30px;
+      height: 30px;
+      padding: 0 9px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.09);
+      color: rgba(255, 255, 255, 0.9);
+      font-family: inherit;
+      font-size: 10px;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: background-color 0.18s ease, transform 0.14s ease, opacity 0.18s ease, border-color 0.18s ease;
+    }
+
+    .dock-btn.icon-only {
+      padding: 0;
+      width: 30px;
+    }
+
+    .dock-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
+    }
+
+    .dock-btn:active {
+      transform: scale(0.92);
+    }
+
+    .dock-btn.dimmed {
+      opacity: 0.56;
+    }
+
+    .dock-btn svg {
+      width: 13px;
+      height: 13px;
+      display: block;
+    }
+
+    .divider {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    /* Palette dots */
+    .palette-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .palette-btn {
+      width: 19px;
+      height: 19px;
+      border-radius: 9999px;
+      border: 2px solid transparent;
+      padding: 0;
+      cursor: pointer;
+      opacity: 0.62;
+      transition: transform 0.16s ease, opacity 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .palette-btn:hover {
+      opacity: 1;
+      transform: scale(1.12);
+    }
+
+    .palette-btn.active {
+      opacity: 1;
+      border-color: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 0 10px var(--accent-soft);
+      transform: scale(1.06);
+    }
+
+    .pal-pink { background: linear-gradient(135deg, #fbcfe8, #ec4899 52%, #881337); }
+    .pal-red { background: linear-gradient(135deg, #fecdd3, #e11d48 52%, #4c0519); }
+    .pal-lavender { background: linear-gradient(135deg, #f3e8ff, #9333ea 52%, #312e81); }
+    .pal-gold { background: linear-gradient(135deg, #fef9c3, #f59e0b 52%, #9a3412); }
+    .pal-pearl { background: linear-gradient(135deg, #e0f2fe, #60a5fa 52%, #1e1b4b); }
+
+    /* Density slider */
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 4px;
+    }
+
+    .slider-label {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    input[type="range"].ascii-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 66px;
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.18);
+      outline: none;
+    }
+
+    input[type="range"].ascii-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 9999px;
+      background: var(--accent);
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      cursor: pointer;
+      box-shadow: 0 0 10px var(--accent);
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"].ascii-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+    }
+
+    input[type="range"].ascii-slider::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 9999px;
+      background: var(--accent);
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      cursor: pointer;
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    @media (max-width: 768px) {
+      .dock {
+        padding: 7px 10px;
+        gap: 6px;
+        border-radius: 18px;
+      }
+      .divider.desktop-only,
+      .slider-label,
+      .btn-text-desktop {
+        display: none;
+      }
+      .dock-btn {
+        height: 32px;
+        min-width: 32px;
+        font-size: 10px;
+      }
+      .dock-btn.icon-only {
+        width: 32px;
+      }
+      .palette-btn {
+        width: 21px;
+        height: 21px;
+      }
+      input[type="range"].ascii-slider {
+        width: 56px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Main 3D ASCII Canvas -->
+  <canvas id="scene"></canvas>
+
+  <!-- Subtle atmospheric vignette -->
+  <div class="vignette"></div>
+
+  <!-- Minimal top-left badge -->
+  <div class="badge">
+    <div class="badge-row">
+      <span id="statusDot" class="status-dot"></span>
+      <span>ascii.bouquet()</span>
+    </div>
+    <div class="badge-hint">Drag to orbit · Scroll/Pinch to zoom · Double-click for petal burst</div>
+  </div>
+
+  <!-- Collapsible Floating Glassmorphism Control Dock -->
+  <div class="dock-wrap">
+    <div id="controlDock" class="dock glass-bar hidden" role="toolbar" aria-label="Bouquet controls">
+      <!-- Play / Pause -->
+      <button id="playPauseBtn" class="dock-btn" title="Play / Pause rotation" aria-label="Play or pause rotation">
+        <svg id="pauseIcon" viewBox="0 0 24 24" fill="currentColor">
+          <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+          <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+        </svg>
+        <svg id="playIcon" style="display:none" viewBox="0 0 24 24" fill="currentColor">
+          <polygon points="6,4 20,12 6,20"></polygon>
+        </svg>
+        <span class="btn-text-desktop" id="playLabel">Pause</span>
+      </button>
+
+      <!-- Petal Burst -->
+      <button id="burstBtn" class="dock-btn icon-only" title="Trigger petal burst" aria-label="Trigger petal burst">
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M12 2l2.1 5.9L20 10l-5.9 2.1L12 18l-2.1-5.9L4 10l5.9-2.1L12 2z"></path>
+          <path d="M19 15l1 2.6L22.6 19 20 20l-1 2.6L18 20l-2.6-1L18 17.6 19 15z" opacity="0.8"></path>
+        </svg>
+      </button>
+
+      <!-- Reset Camera -->
+      <button id="resetBtn" class="dock-btn icon-only" title="Reset camera" aria-label="Reset camera">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+          <path d="M3 3v5h5"></path>
+        </svg>
+      </button>
+
+      <div class="divider"></div>
+
+      <!-- Palette Switcher -->
+      <div class="palette-group" role="group" aria-label="Color palette">
+        <button data-palette="pink" class="palette-btn pal-pink active" title="Pink Tulips" aria-label="Pink Tulips"></button>
+        <button data-palette="red" class="palette-btn pal-red" title="Crimson Rose" aria-label="Crimson Rose"></button>
+        <button data-palette="lavender" class="palette-btn pal-lavender" title="Lavender" aria-label="Lavender"></button>
+        <button data-palette="gold" class="palette-btn pal-gold" title="Golden Yellow" aria-label="Golden Yellow"></button>
+        <button data-palette="pearl" class="palette-btn pal-pearl" title="Midnight Pearl" aria-label="Midnight Pearl"></button>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Character Set Switcher -->
+      <button id="charsetBtn" class="dock-btn" title="Switch ASCII character set" aria-label="Switch character set">
+        <span id="charsetLabel">ASCII</span>
+      </button>
+
+      <!-- Bloom Toggle -->
+      <button id="bloomBtn" class="dock-btn" title="Toggle bloom glow" aria-label="Toggle bloom glow">
+        <span id="bloomLabel">Bloom</span>
+      </button>
+
+      <div class="divider desktop-only"></div>
+
+      <!-- Density Slider -->
+      <div class="slider-group">
+        <span class="slider-label">Res</span>
+        <input id="densitySlider" type="range" min="1" max="3" step="0.1" value="2.1" class="ascii-slider" aria-label="Character density" />
+      </div>
+
+      <!-- Collapse Button -->
+      <button id="collapseBtn" class="dock-btn icon-only" title="Hide controls" aria-label="Hide controls">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Minimal collapsed pill by default so the bouquet fills 95%+ of the screen -->
+    <button id="expandPill" class="expand-pill glass-bar" aria-label="Open controls">
+      <span class="status-dot" id="pillDot"></span>
+      <span>Controls</span>
+    </button>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('scene');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      const isMobileViewport = () => window.innerWidth <= 768;
+
+      // Character sets for the Z-buffered ASCII renderer
+      const CHARSETS = [
+        { name: 'ASCII', ramp: ' .,-~:;=!*#$@' },
+        { name: 'Blocks', ramp: ' ░▒▓█' },
+        { name: 'Matrix', ramp: ' ・ｦｱｳｴｵｶｷｸｹｺｻｼｽｾｿ' },
+        { name: 'Dots', ramp: ' ·•●◉' }
+      ];
+      let charsetIndex = 0;
+
+      const SPARKLE_CHARS = ['*', '+', '✦', '·', '°'];
+
+      // Five curated color palettes with dynamic aura glow
+      const PALETTES = {
+        pink: {
+          deep: [148, 22, 72],
+          mid: [236, 78, 142],
+          pale: [255, 210, 232],
+          stamen: [255, 226, 132],
+          ribbon: [250, 156, 194],
+          ribbonDeep: [176, 66, 114],
+          aura: [244, 114, 182],
+          accent: '#f472b6',
+          accentSoft: 'rgba(244, 114, 182, 0.28)'
+        },
+        red: {
+          deep: [98, 10, 24],
+          mid: [214, 34, 58],
+          pale: [255, 168, 178],
+          stamen: [255, 214, 112],
+          ribbon: [240, 98, 116],
+          ribbonDeep: [142, 26, 44],
+          aura: [225, 29, 72],
+          accent: '#fb7185',
+          accentSoft: 'rgba(251, 113, 133, 0.28)'
+        },
+        lavender: {
+          deep: [74, 32, 138],
+          mid: [160, 104, 236],
+          pale: [238, 222, 255],
+          stamen: [255, 236, 170],
+          ribbon: [204, 164, 254],
+          ribbonDeep: [110, 68, 178],
+          aura: [168, 85, 247],
+          accent: '#c084fc',
+          accentSoft: 'rgba(192, 132, 252, 0.28)'
+        },
+        gold: {
+          deep: [158, 68, 10],
+          mid: [248, 180, 40],
+          pale: [255, 246, 196],
+          stamen: [255, 142, 62],
+          ribbon: [252, 206, 102],
+          ribbonDeep: [178, 112, 28],
+          aura: [251, 191, 36],
+          accent: '#fbbf24',
+          accentSoft: 'rgba(251, 191, 36, 0.28)'
+        },
+        pearl: {
+          deep: [30, 56, 118],
+          mid: [108, 164, 242],
+          pale: [232, 246, 255],
+          stamen: [255, 236, 196],
+          ribbon: [188, 218, 252],
+          ribbonDeep: [54, 92, 164],
+          aura: [96, 165, 250],
+          accent: '#60a5fa',
+          accentSoft: 'rgba(96, 165, 250, 0.28)'
+        }
+      };
+
+      let currentPalette = PALETTES.pink;
+      let isPlaying = true;
+      let highBloom = true;
+      let density = isMobileViewport() ? 1.65 : 2.15;
+
+      // Sync density slider with device-appropriate default
+      const densitySlider = document.getElementById('densitySlider');
+      densitySlider.value = density.toFixed(1);
+
+      // Camera / orbit state
+      const DEFAULT_ROT_Y = 0.22;
+      const DEFAULT_ROT_X = 0.16;
+      const DEFAULT_ZOOM = 1.0;
+      let rotY = DEFAULT_ROT_Y;
+      let rotX = DEFAULT_ROT_X;
+      let zoom = DEFAULT_ZOOM;
+      let isDragging = false;
+      let lastX = 0;
+      let lastY = 0;
+      let velY = 0;
+      let velX = 0;
+
+      // Multi-touch pinch zoom + double-tap tracking
+      const activePointers = new Map();
+      let lastPinchDist = null;
+      let lastTapTime = 0;
+      let lastTapX = 0;
+      let lastTapY = 0;
+
+      // Cursor / touch swirl state for floating petals
+      let mouseWorldX = 0;
+      let mouseWorldY = 0;
+      let pointerActive = false;
+
+      // Utility math
+      const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const mixRGB = (a, b, t) => [
+        a[0] + (b[0] - a[0]) * t,
+        a[1] + (b[1] - a[1]) * t,
+        a[2] + (b[2] - a[2]) * t
+      ];
+
+      // Deterministic pseudo-random for consistent bouquet geometry
+      function mulberry32(seed) {
+        return function () {
+          let t = (seed += 0x6d2b79f5);
+          t = Math.imul(t ^ (t >>> 15), t | 1);
+          t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      const rand = mulberry32(20261219);
+
+      // Material colors
+      const STEM_DARK = [26, 72, 40];
+      const STEM_LIGHT = [88, 164, 92];
+      const LEAF_DARK = [30, 84, 46];
+      const LEAF_LIGHT = [110, 188, 110];
+      const LEAF_VEIN = [148, 218, 140];
+      const KRAFT_DARK = [104, 74, 52];
+      const KRAFT_MID = [186, 146, 108];
+      const KRAFT_CREAM = [240, 216, 182];
+
+      // Scene point cloud storage
+      const points = [];
+      function addPoint(x, y, z, nx, ny, nz, type, t1 = 0, t2 = 0, sway = 0, ao = 1) {
+        points.push({ x, y, z, nx, ny, nz, type, t1, t2, sway, ao });
+      }
+
+      // Basis vectors for orienting each tulip
+      function makeBasis(dir) {
+        const len = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+        const up = [dir[0] / len, dir[1] / len, dir[2] / len];
+        const ref = Math.abs(up[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        let sx = ref[1] * up[2] - ref[2] * up[1];
+        let sy = ref[2] * up[0] - ref[0] * up[2];
+        let sz = ref[0] * up[1] - ref[1] * up[0];
+        const slen = Math.hypot(sx, sy, sz) || 1;
+        sx /= slen; sy /= slen; sz /= slen;
+        const fx = up[1] * sz - up[2] * sy;
+        const fy = up[2] * sx - up[0] * sz;
+        const fz = up[0] * sy - up[1] * sx;
+        return { right: [sx, sy, sz], up, fwd: [fx, fy, fz] };
+      }
+
+      function transformPoint(origin, basis, lx, ly, lz) {
+        return [
+          origin[0] + basis.right[0] * lx + basis.up[0] * ly + basis.fwd[0] * lz,
+          origin[1] + basis.right[1] * lx + basis.up[1] * ly + basis.fwd[1] * lz,
+          origin[2] + basis.right[2] * lx + basis.up[2] * ly + basis.fwd[2] * lz
+        ];
+      }
+
+      function transformVec(basis, lx, ly, lz) {
+        return [
+          basis.right[0] * lx + basis.up[0] * ly + basis.fwd[0] * lz,
+          basis.right[1] * lx + basis.up[1] * ly + basis.fwd[1] * lz,
+          basis.right[2] * lx + basis.up[2] * ly + basis.fwd[2] * lz
+        ];
+      }
+
+      // Sculpted tulip with double-layer cup petals, curled tips, inner stamen, and curved stem
+      function addTulip(headPos, dir, scale = 1.0, bloomOpen = 0.25) {
+        const basis = makeBasis(dir);
+        const turnOffset = rand() * Math.PI * 2;
+        const petalCount = 6;
+        const tulipH = 0.36 * scale;
+        const tulipW = 0.155 * scale;
+        const distFromCenter = Math.hypot(headPos[0], headPos[2]);
+        const headAO = clamp(0.7 + distFromCenter * 0.88, 0.7, 1.06);
+
+        // Glowing stamen center inside the cup
+        for (let s = 0; s < 5; s++) {
+          const sa = (Math.PI * 2 * s) / 5 + turnOffset;
+          const sr = 0.022 * scale;
+          for (let h = 0; h <= 4; h++) {
+            const ht = h / 4;
+            const wp = transformPoint(
+              headPos,
+              basis,
+              Math.cos(sa) * sr * (0.4 + 0.6 * ht),
+              (0.06 + ht * 0.135) * scale,
+              Math.sin(sa) * sr * (0.4 + 0.6 * ht)
+            );
+            addPoint(wp[0], wp[1], wp[2], 0, 1, 0, 'stamen', ht, 1, 0.35, 1.05);
+          }
+        }
+
+        for (let p = 0; p < petalCount; p++) {
+          const isOuter = p % 2 === 1;
+          const angle = turnOffset + (Math.PI * 2 * p) / petalCount;
+          const uSteps = 16;
+          const vSteps = 11;
+
+          for (let iu = 0; iu <= uSteps; iu++) {
+            const u = iu / uSteps;
+            const lipCurl = Math.pow(Math.max(0, u - 0.66) / 0.34, 2.0) * 0.028 * scale * (isOuter ? 1.28 : 0.72);
+            const cupRadius =
+              Math.pow(Math.sin(Math.PI * (0.12 + 0.7 * u)), 0.7) *
+              tulipW *
+              (isOuter ? 1.1 : 0.92) *
+              (1 + bloomOpen * u * u * 0.7) +
+              lipCurl;
+
+            const halfWidth =
+              Math.sin(Math.PI * Math.pow(u, 0.76)) * 0.64 * (isOuter ? 1.06 : 0.94);
+
+            const yLocal = tulipH * Math.pow(u, 0.86);
+
+            for (let iv = 0; iv <= vSteps; iv++) {
+              const v = (iv / vSteps) * 2 - 1;
+              const a = angle + v * halfWidth;
+              const cup = (1 - v * v) * 0.019 * scale;
+              const r = cupRadius + cup;
+              const lx = r * Math.cos(a);
+              const lz = r * Math.sin(a);
+              const ly = yLocal;
+
+              const nxL = Math.cos(a) * (1 - 0.18 * u);
+              const nzL = Math.sin(a) * (1 - 0.18 * u);
+              const nyL = 0.32 - 0.58 * u;
+
+              const wp = transformPoint(headPos, basis, lx, ly, lz);
+              const wn = transformVec(basis, nxL, nyL, nzL);
+              const nlen = Math.hypot(wn[0], wn[1], wn[2]) || 1;
+
+              const vein = 0.5 + 0.5 * Math.cos(v * Math.PI * 5);
+              const t1 = clamp(u * 0.8 + (isOuter ? 0.04 : -0.05) + 0.12 * vein, 0, 1);
+              const t2 = clamp(Math.pow(u, 1.42) * 0.72 + (1 - Math.abs(v)) * 0.28 * u, 0, 1);
+              const ao = headAO * clamp(0.56 + u * 0.44, 0.56, 1.0);
+
+              addPoint(
+                wp[0], wp[1], wp[2],
+                wn[0] / nlen, wn[1] / nlen, wn[2] / nlen,
+                'petal', t1, t2, 0.45 + 0.55 * u, ao
+              );
+            }
+          }
+        }
+
+        // Curved stem gathered into the ribbon waist
+        const waistTarget = [headPos[0] * 0.1, -0.34, headPos[2] * 0.1];
+        const stemSteps = 22;
+        for (let i = 0; i <= stemSteps; i++) {
+          const t = i / stemSteps;
+          const bend = Math.sin(t * Math.PI) * 0.088;
+          const sx = lerp(headPos[0], waistTarget[0], t) + headPos[0] * bend;
+          const sy = lerp(headPos[1], waistTarget[1], t);
+          const sz = lerp(headPos[2], waistTarget[2], t) + headPos[2] * bend;
+          for (let k = 0; k < 5; k++) {
+            const ka = (Math.PI * 2 * k) / 5;
+            const sr = lerp(0.014, 0.018, t);
+            addPoint(
+              sx + Math.cos(ka) * sr,
+              sy,
+              sz + Math.sin(ka) * sr,
+              Math.cos(ka), 0.15, Math.sin(ka),
+              'stem', 1 - t, 0, (1 - t) * 0.35, clamp(0.55 + (1 - t) * 0.45, 0.55, 1)
+            );
+          }
+        }
+      }
+
+      // Broad arched leaves with midrib depth
+      function addLeaf(angle, height, lean, width) {
+        const uSteps = 18;
+        const vSteps = 7;
+        for (let iu = 0; iu <= uSteps; iu++) {
+          const u = iu / uSteps;
+          const rCenter = 0.09 + lean * Math.pow(u, 1.15);
+          const yCenter = -0.32 + height * u - 0.1 * Math.pow(u, 2.25);
+          const w = width * Math.sin(Math.PI * Math.pow(u, 0.72));
+          for (let iv = 0; iv <= vSteps; iv++) {
+            const v = (iv / vSteps) * 2 - 1;
+            const a = angle + v * w;
+            const fold = -Math.abs(v) * 0.03;
+            const r = rCenter + fold;
+            const x = r * Math.cos(a);
+            const z = r * Math.sin(a);
+            const y = yCenter;
+            const vein = 1 - clamp(Math.abs(v) * 4.5, 0, 1);
+            addPoint(x, y, z, Math.cos(a), 0.35, Math.sin(a), 'leaf', u, vein, u * 0.5, clamp(0.64 + u * 0.36, 0.64, 1));
+          }
+        }
+      }
+
+      // Layered crinkled kraft wrapping paper cone with inner fold shadows
+      function addKraftWrap() {
+        // Tall inner back fan collar
+        const collarH = 26;
+        const collarA = 62;
+        for (let ih = 0; ih <= collarH; ih++) {
+          const h = ih / collarH;
+          const yBase = -0.28 + h * 1.05;
+          const rBase = lerp(0.11, 0.57, Math.pow(h, 1.05));
+          for (let ia = 0; ia < collarA; ia++) {
+            const theta = (Math.PI * 2 * ia) / collarA;
+            const backWeight = Math.max(0, -Math.sin(theta));
+            const pleat = 0.034 * Math.sin(theta * 7 + h * 1.15) * Math.pow(h, 0.7);
+            const r = rBase + pleat + backWeight * 0.048 * h;
+            const y = yBase + backWeight * 0.17 * Math.pow(h, 1.35);
+            const x = r * Math.cos(theta);
+            const z = r * Math.sin(theta);
+            const nx = Math.cos(theta);
+            const nz = Math.sin(theta);
+            const ny = 0.24;
+            const nlen = Math.hypot(nx, ny, nz) || 1;
+            const creamMix = clamp(h * 0.68 + 0.18 * Math.sin(theta * 7) + 0.2, 0, 1);
+            addPoint(x, y, z, nx / nlen, ny / nlen, nz / nlen, 'wrap', creamMix, h, 0, 0.9);
+          }
+        }
+
+        // Outer pleated front wrap fold
+        const hSteps = 34;
+        const aSteps = 78;
+        for (let ih = 0; ih <= hSteps; ih++) {
+          const h = ih / hSteps;
+          const yBase = -0.34 + h * 0.88;
+          const rBase = lerp(0.118, 0.55, Math.pow(h, 1.08));
+          for (let ia = 0; ia < aSteps; ia++) {
+            const theta = (Math.PI * 2 * ia) / aSteps;
+            const pleat = 0.042 * Math.sin(theta * 5 + h * 1.48) * Math.pow(h, 0.75);
+            const backCrest = 0.095 * Math.max(0, -Math.sin(theta - 0.35)) * Math.pow(h, 1.45);
+            const r = rBase + pleat;
+            const y = yBase + backCrest - 0.052 * Math.pow(h, 2) * Math.cos(theta * 3);
+            const x = r * Math.cos(theta);
+            const z = r * Math.sin(theta);
+            const nx = Math.cos(theta);
+            const nz = Math.sin(theta);
+            const ny = 0.26 + 0.14 * Math.cos(theta * 5);
+            const nlen = Math.hypot(nx, ny, nz) || 1;
+            const rimHighlight = h > 0.9 ? (h - 0.9) * 3.6 : 0;
+            const creamMix = clamp(h * 0.52 + 0.22 * Math.sin(theta * 5 + h * 1.48) + 0.14 + rimHighlight, 0, 1);
+            addPoint(x, y, z, nx / nlen, ny / nlen, nz / nlen, 'wrap', creamMix, h, 0, clamp(0.74 + h * 0.26, 0.74, 1));
+          }
+        }
+
+        // Lower flared skirt below the ribbon waist
+        const lowerSteps = 20;
+        const lowerA = 48;
+        for (let ih = 0; ih <= lowerSteps; ih++) {
+          const h = ih / lowerSteps;
+          const y = -0.34 - h * 0.45;
+          const rBase = lerp(0.118, 0.305, Math.pow(h, 0.92));
+          for (let ia = 0; ia < lowerA; ia++) {
+            const theta = (Math.PI * 2 * ia) / lowerA;
+            const pleat = 0.029 * Math.sin(theta * 6) * h;
+            const r = rBase + pleat;
+            const x = r * Math.cos(theta);
+            const z = r * Math.sin(theta);
+            const creamMix = clamp(0.28 + 0.35 * (1 - h) + 0.2 * Math.sin(theta * 6), 0, 1);
+            addPoint(x, y, z, Math.cos(theta), -0.15, Math.sin(theta), 'wrap', creamMix, 1 - h, h * 0.12, clamp(0.72 + (1 - h) * 0.28, 0.72, 1));
+          }
+        }
+      }
+
+      // Sculpted satin ribbon waist, center knot, double-loop bow, and flowing tails
+      function addRibbonAndBow() {
+        const waistY = -0.34;
+        const waistR = 0.138;
+
+        for (let i = 0; i < 60; i++) {
+          const a = (Math.PI * 2 * i) / 60;
+          for (let w = -2; w <= 2; w++) {
+            const y = waistY + w * 0.017;
+            const r = waistR + (Math.abs(w) === 2 ? -0.004 : 0.005);
+            addPoint(r * Math.cos(a), y, r * Math.sin(a), Math.cos(a), 0, Math.sin(a), 'ribbon', 0.65, 0, 0, 1);
+          }
+        }
+
+        const knotZ = waistR + 0.029;
+        for (let u = -3; u <= 3; u++) {
+          for (let v = -2; v <= 2; v++) {
+            const kx = u * 0.016;
+            const ky = waistY + v * 0.019;
+            const kz = knotZ + Math.cos(u * 0.45) * 0.025;
+            addPoint(kx, ky, kz, kx * 2, ky * 0.2, 1, 'ribbon', 0.94, 1, 0, 1.06);
+          }
+        }
+
+        for (const side of [-1, 1]) {
+          for (let i = 0; i <= 38; i++) {
+            const t = (i / 38) * Math.PI * 2;
+            const lx = side * (0.048 + 0.148 * (0.5 - 0.5 * Math.cos(t)));
+            const ly = waistY + 0.092 * Math.sin(t) * Math.pow(Math.sin(t * 0.5), 0.35);
+            const lz = knotZ + 0.034 * Math.sin(t * 0.5) - 0.012;
+            for (let w = -1; w <= 1; w++) {
+              addPoint(
+                lx, ly + w * 0.015, lz + w * 0.006,
+                side * 0.35, Math.sin(t) * 0.45, 0.9,
+                'ribbon', 0.56 + 0.44 * Math.sin(t * 0.5), 1, 0.1, 1.06
+              );
+            }
+          }
+        }
+
+        for (const side of [-1, 1]) {
+          for (let i = 0; i <= 34; i++) {
+            const u = i / 34;
+            const tx = side * (0.026 + 0.128 * Math.pow(u, 0.85) + 0.02 * Math.sin(u * Math.PI * 2));
+            const ty = waistY - 0.02 - u * 0.4;
+            const tz = knotZ + 0.016 + 0.035 * Math.sin(u * Math.PI);
+            for (let w = -1; w <= 1; w++) {
+              addPoint(
+                tx + w * 0.013, ty, tz,
+                side * 0.2, 0.1, 0.96,
+                'ribbon', 0.86 - u * 0.34, 1, u * 0.85, 1.0
+              );
+            }
+          }
+        }
+      }
+
+      // Assemble full bouquet (11 sculpted tulips at varied heights & natural tilt)
+      function buildBouquet() {
+        points.length = 0;
+
+        // Center hero tulip
+        addTulip([0, 0.67, 0], [0.04, 1.0, -0.02], 1.14, 0.18);
+
+        // Inner ring (4 tulips)
+        const innerCount = 4;
+        for (let i = 0; i < innerCount; i++) {
+          const a = (Math.PI * 2 * i) / innerCount + 0.36;
+          const r = 0.165;
+          addTulip(
+            [Math.cos(a) * r, 0.56 + (i % 2) * 0.055, Math.sin(a) * r],
+            [Math.cos(a) * 0.24, 1.0, Math.sin(a) * 0.24],
+            1.02,
+            0.25
+          );
+        }
+
+        // Outer ring (6 tulips)
+        const outerCount = 6;
+        for (let i = 0; i < outerCount; i++) {
+          const a = (Math.PI * 2 * i) / outerCount + 0.12;
+          const r = 0.32;
+          addTulip(
+            [Math.cos(a) * r, 0.43 + (i % 2) * 0.045, Math.sin(a) * r],
+            [Math.cos(a) * 0.55, 0.88, Math.sin(a) * 0.55],
+            0.95,
+            0.36
+          );
+        }
+
+        // Layered arched green leaves
+        for (let i = 0; i < 12; i++) {
+          const a = (Math.PI * 2 * i) / 12 + 0.18;
+          addLeaf(a, 0.86 + (i % 3) * 0.11, 0.35 + (i % 2) * 0.08, 0.19);
+        }
+
+        addKraftWrap();
+        addRibbonAndBow();
+      }
+
+      // Drifting background starfield
+      const stars = Array.from({ length: 58 }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        size: 0.6 + Math.random() * 1.4,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.55 + Math.random() * 1.35,
+        alpha: 0.14 + Math.random() * 0.36
+      }));
+
+      // Floating petals & sparkle motes with burst physics
+      const floaters = [];
+      function createFloater(burst = false, bx = 0, by = 0, bz = 0) {
+        const isSparkle = !burst && Math.random() < 0.38;
+        return {
+          x: burst ? bx : 0,
+          y: burst ? by : Math.random() * 2.1 - 1.05,
+          z: burst ? bz : 0,
+          vx: burst ? (Math.random() - 0.5) * 1.5 : 0,
+          vy: burst ? 0.35 + Math.random() * 0.95 : 0,
+          vz: burst ? (Math.random() - 0.5) * 1.5 : 0,
+          angle: Math.random() * Math.PI * 2,
+          radius: 0.52 + Math.random() * 0.8,
+          speed: 0.08 + Math.random() * 0.16,
+          drift: 0.4 + Math.random() * 0.9,
+          phase: Math.random() * Math.PI * 2,
+          isSparkle,
+          isBurst: burst,
+          life: burst ? 1.0 : 999,
+          char: isSparkle
+            ? SPARKLE_CHARS[Math.floor(Math.random() * SPARKLE_CHARS.length)]
+            : ['*', '+', '~', '°', 'c', 'o', '✦'][Math.floor(Math.random() * 7)]
+        };
+      }
+      for (let i = 0; i < 72; i++) floaters.push(createFloater(false));
+
+      function spawnPetalBurst() {
+        for (let i = 0; i < 32; i++) {
+          floaters.push(createFloater(true, (Math.random() - 0.5) * 0.25, 0.46, (Math.random() - 0.5) * 0.25));
+        }
+      }
+
+      buildBouquet();
+
+      // Responsive high-DPI canvas sizing (capped at DPR 2)
+      let width = 0;
+      let height = 0;
+      let dpr = 1;
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      // Reusable Z-buffer arrays
+      let cols = 0;
+      let rows = 0;
+      let zBuf = new Float32Array(0);
+      let cBuf = [];
+      let rBuf = new Uint8Array(0);
+      let gBuf = new Uint8Array(0);
+      let bBuf = new Uint8Array(0);
+      let glowBuf = new Uint8Array(0);
+
+      function ensureBuffers(newCols, newRows) {
+        if (newCols === cols && newRows === rows) return;
+        cols = newCols;
+        rows = newRows;
+        const total = cols * rows;
+        zBuf = new Float32Array(total);
+        cBuf = new Array(total);
+        rBuf = new Uint8Array(total);
+        gBuf = new Uint8Array(total);
+        bBuf = new Uint8Array(total);
+        glowBuf = new Uint8Array(total);
+      }
+
+      // Main render loop with gentle FPS auto-smoothing
+      let lastTime = performance.now();
+      let elapsed = 0;
+      let smoothDt = 1 / 60;
+
+      function render(now) {
+        const rawDt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        smoothDt = smoothDt * 0.9 + rawDt * 0.1;
+        elapsed += rawDt;
+
+        // Rotation with inertia/damping
+        if (!isDragging) {
+          if (isPlaying) rotY += rawDt * 0.36;
+          rotY += velY;
+          rotX = clamp(rotX + velX, -0.58, 0.85);
+          velY *= 0.92;
+          velX *= 0.92;
+        }
+
+        // Adaptive portrait vs desktop sizing so bouquet fits cleanly without clipping
+        const portrait = height > width;
+        const minDim = Math.min(width, height);
+        const baseCell = Math.max(7, Math.min(16, minDim / (portrait ? 56 : 70)));
+        const cellH = Math.max(6.5, baseCell * (2.18 - density * 0.48));
+        const cellW = cellH * 0.62;
+        const newCols = Math.ceil(width / cellW);
+        const newRows = Math.ceil(height / cellH);
+        ensureBuffers(newCols, newRows);
+
+        const ramp = CHARSETS[charsetIndex].ramp;
+        zBuf.fill(-9999);
+        glowBuf.fill(0);
+
+        const cosY = Math.cos(rotY);
+        const sinY = Math.sin(rotY);
+        const cosX = Math.cos(rotX);
+        const sinX = Math.sin(rotX);
+
+        // Key light direction
+        const lx = 0.46;
+        const ly = 0.68;
+        const lz = 0.56;
+
+        const scale = minDim * (portrait ? 0.82 : 0.64) * zoom;
+        const camDist = portrait ? 2.95 : 2.65;
+        const centerX = width * 0.5;
+        const centerY = height * (portrait ? 0.5 : 0.52);
+
+        const pal = currentPalette;
+
+        function splat(x, y, z, char, r, g, b, glow = 0) {
+          const x1 = x * cosY - z * sinY;
+          const z1 = x * sinY + z * cosY;
+          const y2 = y * cosX - z1 * sinX;
+          const z2 = y * sinX + z1 * cosX;
+
+          const invZ = 1 / (camDist - z2);
+          if (invZ <= 0) return;
+
+          const sx = centerX + x1 * scale * invZ;
+          const sy = centerY - y2 * scale * invZ;
+
+          const cx = Math.floor(sx / cellW);
+          const cy = Math.floor(sy / cellH);
+          if (cx < 0 || cx >= cols || cy < 0 || cy >= rows) return;
+
+          const idx = cy * cols + cx;
+          if (z2 > zBuf[idx]) {
+            zBuf[idx] = z2;
+            cBuf[idx] = char;
+            rBuf[idx] = r;
+            gBuf[idx] = g;
+            bBuf[idx] = b;
+            glowBuf[idx] = glow;
+          }
+        }
+
+        const breezeX = Math.sin(elapsed * 1.12) * 0.022;
+        const breezeZ = Math.cos(elapsed * 0.9) * 0.018;
+
+        for (let i = 0; i < points.length; i++) {
+          const p = points[i];
+          const px = p.x + breezeX * p.sway;
+          const py = p.y;
+          const pz = p.z + breezeZ * p.sway;
+
+          const nx1 = p.nx * cosY - p.nz * sinY;
+          const nz1 = p.nx * sinY + p.nz * cosY;
+          const ny2 = p.ny * cosX - nz1 * sinX;
+          const nz2 = p.ny * sinX + nz1 * cosX;
+
+          const diff = clamp(nx1 * lx + ny2 * ly + nz2 * lz, 0, 1);
+          const rim = Math.pow(clamp(1 - Math.abs(nz2), 0, 1), 2.2) * 0.3;
+          const spec = Math.pow(clamp(nx1 * 0.25 + ny2 * 0.52 + nz2 * 0.82, 0, 1), 16) * 0.52;
+          const depthFog = clamp(0.72 + (pz + 0.5) * 0.36, 0.56, 1.08);
+          const light = clamp((0.24 + diff * 0.76 + rim) * p.ao, 0, 1);
+
+          let rgb;
+          let glow = 0;
+          if (p.type === 'petal') {
+            const base = mixRGB(pal.deep, pal.mid, p.t1);
+            rgb = mixRGB(base, pal.pale, clamp(p.t2 * (0.42 + 0.58 * light) + spec * 0.65, 0, 1));
+            if (light > 0.72 && (p.t2 > 0.28 || spec > 0.16)) glow = 1;
+          } else if (p.type === 'stamen') {
+            rgb = mixRGB(pal.stamen, [255, 255, 232], p.t1 * 0.75);
+            glow = 1;
+          } else if (p.type === 'stem') {
+            rgb = mixRGB(STEM_DARK, STEM_LIGHT, light * 0.9);
+          } else if (p.type === 'leaf') {
+            const base = mixRGB(LEAF_DARK, LEAF_LIGHT, clamp(p.t1 * 0.4 + light * 0.65, 0, 1));
+            rgb = mixRGB(base, LEAF_VEIN, p.t2 * 0.45);
+          } else if (p.type === 'wrap') {
+            const base = mixRGB(KRAFT_DARK, KRAFT_MID, p.t1);
+            rgb = mixRGB(base, KRAFT_CREAM, p.t1 * p.t2 * 0.62);
+          } else {
+            rgb = mixRGB(pal.ribbonDeep, pal.ribbon, clamp(p.t1 * 0.58 + light * 0.5 + spec * 0.5, 0, 1));
+            if (light > 0.68 || spec > 0.15) glow = 1;
+          }
+
+          const brightness = clamp((0.3 + light * 0.8 + spec * 0.45) * depthFog, 0.2, 1.2);
+          const r = clamp(Math.round(rgb[0] * brightness), 0, 255);
+          const g = clamp(Math.round(rgb[1] * brightness), 0, 255);
+          const b = clamp(Math.round(rgb[2] * brightness), 0, 255);
+
+          const charIdx = clamp(Math.floor(light * (ramp.length - 1)), 1, ramp.length - 1);
+          splat(px, py, pz, ramp[charIdx], r, g, b, glow);
+        }
+
+        // Update & render floating petals / sparkles / burst particles
+        for (let i = floaters.length - 1; i >= 0; i--) {
+          const f = floaters[i];
+          if (f.isBurst) {
+            f.x += f.vx * rawDt;
+            f.y += f.vy * rawDt;
+            f.z += f.vz * rawDt;
+            f.vy -= 0.72 * rawDt;
+            f.life -= rawDt * 0.42;
+            if (f.life <= 0) {
+              floaters.splice(i, 1);
+              continue;
+            }
+            const col = mixRGB(pal.mid, pal.pale, clamp(f.life, 0, 1));
+            const alphaScale = clamp(f.life * 1.15, 0, 1);
+            splat(
+              f.x, f.y, f.z, f.char,
+              Math.round(col[0] * alphaScale),
+              Math.round(col[1] * alphaScale),
+              Math.round(col[2] * alphaScale),
+              1
+            );
+          } else {
+            const fy = ((f.y - elapsed * f.speed + 1.15) % 2.2) - 1.1;
+            const fa = f.angle + Math.sin(elapsed * f.drift + f.phase) * 0.28 + (isPlaying ? elapsed * 0.08 : 0);
+            let fx = Math.cos(fa) * f.radius;
+            let fz = Math.sin(fa) * f.radius;
+
+            if (pointerActive) {
+              const dx = fx - mouseWorldX;
+              const dy = fy - mouseWorldY;
+              const dist = Math.hypot(dx, dy);
+              if (dist < 0.48 && dist > 0.001) {
+                const push = (1 - dist / 0.48) * 0.22;
+                fx += (dx / dist) * push;
+                fz += push * 0.4;
+              }
+            }
+
+            const twinkle = 0.52 + 0.48 * Math.sin(elapsed * 3.4 + f.phase);
+            if (f.isSparkle) {
+              const col = mixRGB(pal.pale, [255, 255, 255], twinkle);
+              splat(fx, fy, fz, f.char, col[0], col[1], col[2], twinkle > 0.62 ? 1 : 0);
+            } else {
+              const col = mixRGB(pal.mid, pal.pale, twinkle * 0.7);
+              splat(fx, fy, fz, f.char, col[0], col[1], col[2], 1);
+            }
+          }
+        }
+
+        // Clear dark background (#07050a)
+        ctx.fillStyle = '#07050a';
+        ctx.fillRect(0, 0, width, height);
+
+        // Multi-layer soft radial aura behind the bouquet
+        const auraR = minDim * (portrait ? 0.58 : 0.48);
+        const grad = ctx.createRadialGradient(centerX, centerY - auraR * 0.08, auraR * 0.04, centerX, centerY, auraR);
+        grad.addColorStop(0, `rgba(${pal.aura[0]},${pal.aura[1]},${pal.aura[2]},${highBloom ? 0.24 : 0.13})`);
+        grad.addColorStop(0.45, `rgba(${pal.aura[0]},${pal.aura[1]},${pal.aura[2]},${highBloom ? 0.09 : 0.04})`);
+        grad.addColorStop(1, 'rgba(7,5,10,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, width, height);
+
+        // Subtle drifting background starfield
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          const tw = 0.45 + 0.55 * Math.sin(elapsed * s.speed + s.phase);
+          ctx.fillStyle = `rgba(255,255,255,${(s.alpha * tw).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(s.x * width, s.y * height, s.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Draw ASCII grid with soft bloom glow (auto-softened if frame drops)
+        const allowGlow = highBloom && smoothDt < 0.042;
+        ctx.font = `500 ${Math.round(cellH * 0.98)}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+        ctx.textBaseline = 'top';
+        ctx.textAlign = 'left';
+
+        const glowRadius = allowGlow ? (portrait ? 9 : 11) : 0;
+        const glowAlpha = allowGlow ? 0.85 : 0;
+
+        for (let cy = 0; cy < rows; cy++) {
+          const py = cy * cellH;
+          const rowOffset = cy * cols;
+          for (let cx = 0; cx < cols; cx++) {
+            const idx = rowOffset + cx;
+            if (zBuf[idx] === -9999) continue;
+
+            const r = rBuf[idx];
+            const g = gBuf[idx];
+            const b = bBuf[idx];
+            if (allowGlow && glowBuf[idx]) {
+              ctx.shadowBlur = glowRadius;
+              ctx.shadowColor = `rgba(${r},${g},${b},${glowAlpha})`;
+            } else {
+              ctx.shadowBlur = 0;
+            }
+            ctx.fillStyle = `rgb(${r},${g},${b})`;
+            ctx.fillText(cBuf[idx], cx * cellW, py);
+          }
+        }
+        ctx.shadowBlur = 0;
+
+        requestAnimationFrame(render);
+      }
+
+      requestAnimationFrame(render);
+
+      // Pointer / touch orbit, pinch-to-zoom, and double-tap petal burst
+      function onPointerDown(e) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 1) {
+          const now = performance.now();
+          const dtTap = now - lastTapTime;
+          const distTap = Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY);
+          if (dtTap > 40 && dtTap < 300 && distTap < 34) {
+            spawnPetalBurst();
+          }
+          lastTapTime = now;
+          lastTapX = e.clientX;
+          lastTapY = e.clientY;
+
+          isDragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          velX = 0;
+          velY = 0;
+        } else if (activePointers.size === 2) {
+          isDragging = false;
+          const pts = Array.from(activePointers.values());
+          lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        }
+      }
+
+      function onPointerMove(e) {
+        mouseWorldX = ((e.clientX / width) * 2 - 1) * 0.9;
+        mouseWorldY = (-((e.clientY / height) * 2 - 1)) * 0.9;
+        pointerActive = true;
+
+        if (activePointers.has(e.pointerId)) {
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          if (lastPinchDist !== null) {
+            zoom = clamp(zoom + (dist - lastPinchDist) * 0.0042, 0.55, 1.95);
+          }
+          lastPinchDist = dist;
+          return;
+        }
+
+        if (!isDragging) return;
+        const dx = e.clientX - lastX;
+        const dy = e.clientY - lastY;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        rotY += dx * 0.0085;
+        rotX = clamp(rotX + dy * 0.0062, -0.58, 0.85);
+        velY = dx * 0.0025;
+        velX = dy * 0.002;
+      }
+
+      function onPointerUp(e) {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) lastPinchDist = null;
+        if (activePointers.size === 0) isDragging = false;
+      }
+
+      canvas.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+      window.addEventListener('pointercancel', onPointerUp);
+      window.addEventListener('pointerleave', () => { pointerActive = false; });
+
+      // Prevent pull-to-refresh / pinch-zoom defaults on iOS Safari
+      document.addEventListener('touchmove', (e) => {
+        if (e.target === canvas) e.preventDefault();
+      }, { passive: false });
+
+      // Scroll wheel zoom on PC
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        zoom = clamp(zoom - e.deltaY * 0.00085, 0.55, 1.95);
+      }, { passive: false });
+
+      // Control dock wiring
+      const playPauseBtn = document.getElementById('playPauseBtn');
+      const pauseIcon = document.getElementById('pauseIcon');
+      const playIcon = document.getElementById('playIcon');
+      const playLabel = document.getElementById('playLabel');
+      const statusDot = document.getElementById('statusDot');
+      const pillDot = document.getElementById('pillDot');
+
+      playPauseBtn.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        pauseIcon.style.display = isPlaying ? 'block' : 'none';
+        playIcon.style.display = isPlaying ? 'none' : 'block';
+        playLabel.textContent = isPlaying ? 'Pause' : 'Play';
+      });
+
+      document.getElementById('burstBtn').addEventListener('click', spawnPetalBurst);
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        rotY = DEFAULT_ROT_Y;
+        rotX = DEFAULT_ROT_X;
+        zoom = DEFAULT_ZOOM;
+        velX = 0;
+        velY = 0;
+      });
+
+      const paletteBtns = document.querySelectorAll('.palette-btn');
+      paletteBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.palette;
+          if (!PALETTES[key]) return;
+          currentPalette = PALETTES[key];
+          document.documentElement.style.setProperty('--accent', currentPalette.accent);
+          document.documentElement.style.setProperty('--accent-soft', currentPalette.accentSoft);
+          statusDot.style.backgroundColor = currentPalette.accent;
+          statusDot.style.boxShadow = `0 0 10px ${currentPalette.accent}`;
+          pillDot.style.backgroundColor = currentPalette.accent;
+          pillDot.style.boxShadow = `0 0 10px ${currentPalette.accent}`;
+          paletteBtns.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+        });
+      });
+
+      const charsetLabel = document.getElementById('charsetLabel');
+      document.getElementById('charsetBtn').addEventListener('click', () => {
+        charsetIndex = (charsetIndex + 1) % CHARSETS.length;
+        charsetLabel.textContent = CHARSETS[charsetIndex].name;
+      });
+
+      const bloomBtn = document.getElementById('bloomBtn');
+      const bloomLabel = document.getElementById('bloomLabel');
+      bloomBtn.addEventListener('click', () => {
+        highBloom = !highBloom;
+        bloomLabel.textContent = highBloom ? 'Bloom' : 'Soft';
+        bloomBtn.classList.toggle('dimmed', !highBloom);
+      });
+
+      densitySlider.addEventListener('input', (e) => {
+        density = parseFloat(e.target.value);
+      });
+
+      const controlDock = document.getElementById('controlDock');
+      const expandPill = document.getElementById('expandPill');
+      document.getElementById('collapseBtn').addEventListener('click', () => {
+        controlDock.classList.add('hidden');
+        expandPill.classList.remove('hidden');
+      });
+      expandPill.addEventListener('click', () => {
+        expandPill.classList.add('hidden');
+        controlDock.classList.remove('hidden');
+      });
+    })();
+  </script>
+</body>
+</html>
